@@ -25,6 +25,8 @@ The backend is built in pure, clean Java 17+ organized into modular packages: `m
 
 ## 🚀 Quick Start & Build Instructions
 
+> The backend is implemented entirely in Java. JavaScript in this project is limited to the browser user interface; there is no Node.js or Python server.
+
 ### Prerequisites
 - **Java Development Kit**: JDK 17 or higher (tested with OpenJDK 25 LTS).
 - **Maven**: Apache Maven 3.9+ (bundled wrapper `mvnw.cmd` / `mvn.cmd` included).
