@@ -148,6 +148,10 @@
 
   // ================= Login, roles, profile =================
   var RESTRICTED = "#addBtn,#resetBtn,#importStu,#tbody .btn,#addClassBtn,#classBody .btn,#addExamBtn,#examBody .btn,#edBox,#usersAdmin";
+  var authViewMode = "signin";
+  var EYE_SHOW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+  var EYE_HIDE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
+
   function users() { var u = E.read(UK); return Array.isArray(u) ? u : []; }
   function save(u) { return E.write(UK, u); }
   function me() { var n = sessionStorage.getItem(SK); return users().filter(function (u) { return u.username === n; })[0]; }
@@ -164,46 +168,180 @@
   }
   function pwOk(p) { return p.length >= 8 ? "" : "Password must be at least 8 characters."; }
 
-  var ov = mk("div", '<form class="modal-card small" id="authForm" novalidate><h2 id="authTitle"></h2><p id="authHint" class="summary"></p><div class="grid">' +
-    '<div class="field span2"><label for="aUser">Username</label><input id="aUser" autocomplete="username"></div>' +
-    '<div class="field span2" id="aNameF"><label for="aName">Full name</label><input id="aName"></div>' +
-    '<div class="field span2"><label for="aPass">Password</label><input id="aPass" type="password" autocomplete="current-password"></div>' +
-    '<div class="field span2" id="aPass2F"><label for="aPass2">Confirm password</label><input id="aPass2" type="password" autocomplete="new-password"></div></div>' +
-    '<div id="authErr" class="notice error" hidden></div><div class="modal-actions"><button class="btn btn-ghost" id="authBack" type="button">Back to overview</button><button class="btn btn-primary" id="authBtn" type="submit"></button></div></form>', "modal");
+  var ov = mk("div", '<form class="modal-card small" id="authForm" novalidate>' +
+    '<div class="auth-tabs" id="authTabs" role="tablist" aria-label="Authentication mode">' +
+      '<button type="button" class="auth-tab active" id="authTabSignin" role="tab" aria-selected="true">Sign In</button>' +
+      '<button type="button" class="auth-tab" id="authTabSignup" role="tab" aria-selected="false">Create Account</button>' +
+    '</div>' +
+    '<h2 id="authTitle"></h2><p id="authHint" class="summary"></p>' +
+    '<div class="grid auth-grid">' +
+      '<div class="field span2" id="aNameF"><label for="aName">Full name</label><input id="aName" autocomplete="name" placeholder="e.g. Dr. Priya Sharma"></div>' +
+      '<div class="field span2" id="aUserF"><label for="aUser">Username</label><input id="aUser" autocomplete="username" placeholder="e.g. priya.sharma"></div>' +
+      '<div class="field" id="aRoleF"><label for="aRole">Account role</label><select id="aRole"><option value="coordinator">Exam Coordinator</option><option value="admin">Admin</option></select></div>' +
+      '<div class="field span2" id="aPassF"><label for="aPass">Password</label><div class="pw-wrap"><input id="aPass" type="password" autocomplete="current-password" placeholder="Min 8 characters"><button type="button" class="pw-toggle" data-pw-target="aPass" aria-label="Show password">' + EYE_SHOW + '</button></div></div>' +
+      '<div class="field" id="aPass2F"><label for="aPass2">Confirm password</label><div class="pw-wrap"><input id="aPass2" type="password" autocomplete="new-password" placeholder="Re-enter password"><button type="button" class="pw-toggle" data-pw-target="aPass2" aria-label="Show confirm password">' + EYE_SHOW + '</button></div></div>' +
+    '</div>' +
+    '<div id="authErr" class="notice error" hidden></div>' +
+    '<div class="auth-actions-stack">' +
+      '<button class="btn btn-primary" id="authBtn" type="submit"></button>' +
+      '<div class="auth-footer-links">' +
+        '<button class="auth-link-btn" id="authSwitchBtn" type="button"></button>' +
+        '<button class="auth-link-btn" id="authBack" type="button">← Back to overview</button>' +
+      '</div>' +
+    '</div></form>', "modal");
   ov.id = "authOverlay"; ov.style.zIndex = 200; ov.style.background = "var(--bg)"; document.body.appendChild(ov);
-  function openLogin() {
+
+  function resetPwFields() {
+    ["aPass", "aPass2"].forEach(function (id) {
+      var inp = $(id);
+      if (inp) inp.type = "password";
+      var btn = ov.querySelector('[data-pw-target="' + id + '"]');
+      if (btn) {
+        btn.innerHTML = EYE_SHOW;
+        btn.setAttribute("aria-label", "Show password");
+      }
+    });
+  }
+
+  function openLogin(mode) {
+    authViewMode = users().length === 0 ? "signup" : (mode === "signup" ? "signup" : "signin");
+    authErr("");
+    resetPwFields();
     authMode();
     ov.hidden = false;
-    $("aUser").focus();
+    setTimeout(function () {
+      var focusTarget = (users().length === 0 || authViewMode === "signup") ? $("aName") : $("aUser");
+      if (focusTarget) focusTarget.focus();
+    }, 20);
   }
-  $("overviewLogin").addEventListener("click", openLogin);
-  $("overviewLoginHero").addEventListener("click", openLogin);
-  $("authBack").addEventListener("click", function () { ov.hidden = true; });
+
+  function setAuthMode(mode) {
+    authViewMode = users().length === 0 ? "signup" : (mode === "signup" ? "signup" : "signin");
+    authErr("");
+    $("aPass").value = $("aPass2").value = "";
+    resetPwFields();
+    authMode();
+    var focusTarget = (users().length === 0 || authViewMode === "signup") ? $("aName") : $("aUser");
+    if (focusTarget) focusTarget.focus();
+  }
+
+  $("overviewLogin").addEventListener("click", function () { openLogin("signin"); });
+  $("overviewLoginHero").addEventListener("click", function () { openLogin("signin"); });
+  if ($("overviewSignup")) $("overviewSignup").addEventListener("click", function () { openLogin("signup"); });
+  if ($("overviewSignupHero")) $("overviewSignupHero").addEventListener("click", function () { openLogin("signup"); });
+  $("authTabSignin").addEventListener("click", function () { setAuthMode("signin"); });
+  $("authTabSignup").addEventListener("click", function () { setAuthMode("signup"); });
+  $("authSwitchBtn").addEventListener("click", function () {
+    setAuthMode(authViewMode === "signup" ? "signin" : "signup");
+  });
+  $("authBack").addEventListener("click", function () { ov.hidden = true; authErr(""); resetPwFields(); });
+
+  ov.addEventListener("click", function (e) {
+    var btn = e.target.closest(".pw-toggle");
+    if (!btn) return;
+    var inp = $(btn.dataset.pwTarget);
+    if (!inp) return;
+    var show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    btn.innerHTML = show ? EYE_HIDE : EYE_SHOW;
+    btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  });
+
   function authMode() {
     var setup = users().length === 0;
-    $("authTitle").textContent = setup ? "Create the administrator account" : "ExamOptima sign in";
-    $("authHint").textContent = setup ? "First run: no users exist yet. This account becomes the Admin." : "Sign in with your username and password.";
-    $("authBtn").textContent = setup ? "Create admin" : "Sign in";
-    $("aNameF").hidden = $("aPass2F").hidden = !setup; return setup;
+    var signup = setup || authViewMode === "signup";
+    if (setup) authViewMode = "signup";
+
+    $("authTabs").hidden = setup;
+    $("authSwitchBtn").hidden = setup;
+    $("authTabSignin").classList.toggle("active", !signup);
+    $("authTabSignup").classList.toggle("active", signup);
+    $("authTabSignin").setAttribute("aria-selected", !signup ? "true" : "false");
+    $("authTabSignup").setAttribute("aria-selected", signup ? "true" : "false");
+
+    if (setup) {
+      $("authTitle").textContent = "Create the administrator account";
+      $("authHint").textContent = "First run: no users exist yet. This account becomes the Admin.";
+      $("authBtn").textContent = "Create admin account";
+      $("aRole").value = "admin";
+      $("aRole").disabled = true;
+    } else if (signup) {
+      $("authTitle").textContent = "Create new account";
+      $("authHint").textContent = "Sign up with your details to register a new ExamOptima user.";
+      $("authBtn").textContent = "Create account";
+      if ($("aRole").disabled) $("aRole").value = "coordinator";
+      $("aRole").disabled = false;
+      $("authSwitchBtn").innerHTML = 'Already have an account? <strong>Sign in</strong>';
+    } else {
+      $("authTitle").textContent = "ExamOptima sign in";
+      $("authHint").textContent = "Sign in with your username and password.";
+      $("authBtn").textContent = "Sign in";
+      $("aRole").value = "coordinator";
+      $("aRole").disabled = false;
+      $("authSwitchBtn").innerHTML = 'New user? <strong>Create account</strong>';
+    }
+
+    $("aNameF").hidden = !signup;
+    $("aRoleF").hidden = !signup;
+    $("aPass2F").hidden = !signup;
+    $("aUserF").classList.toggle("span2", !signup);
+    $("aPassF").classList.toggle("span2", !signup);
+    $("aPass").setAttribute("autocomplete", signup ? "new-password" : "current-password");
+    return setup;
   }
+
   function authErr(m) { $("authErr").hidden = !m; $("authErr").textContent = m || ""; }
+
   $("authForm").addEventListener("submit", function (ev) {
     ev.preventDefault(); authErr("");
-    var setup = authMode(), un = $("aUser").value.trim(), pw = $("aPass").value;
-    if (!/^[A-Za-z0-9._-]{3,30}$/.test(un)) { authErr("Username: 3–30 letters, digits, dot, dash or underscore."); return; }
-    if (setup) {
+    var setup = users().length === 0;
+    var signup = setup || authViewMode === "signup";
+    var un = $("aUser").value.trim(), pw = $("aPass").value;
+
+    if (signup) {
       var nm = $("aName").value.trim();
-      if (!nm) { authErr("Enter your full name."); return; }
-      if (pwOk(pw)) { authErr(pwOk(pw)); return; }
-      if (pw !== $("aPass2").value) { authErr("Passwords do not match."); return; }
-      newUser(un, nm, "admin", pw).then(function (u) { if (save([u])) enter(u); }).catch(function (e) { authErr(e.message); });
+      if (!nm) { authErr("Enter your full name."); $("aName").focus(); return; }
+      if (!/^[A-Za-z0-9._-]{3,30}$/.test(un)) { authErr("Username: 3–30 letters, digits, dot, dash or underscore."); $("aUser").focus(); return; }
+      if (users().some(function (x) { return x.username.toLowerCase() === un.toLowerCase(); })) {
+        authErr("That username already exists. Please sign in or pick another username.");
+        $("aUser").focus();
+        return;
+      }
+      if (pwOk(pw)) { authErr(pwOk(pw)); $("aPass").focus(); return; }
+      if (pw !== $("aPass2").value) { authErr("Passwords do not match."); $("aPass2").focus(); return; }
+      var role = setup ? "admin" : ($("aRole").value === "admin" ? "admin" : "coordinator");
+
+      $("authBtn").disabled = true;
+      newUser(un, nm, role, pw).then(function (u) {
+        var list = users();
+        list.push(u);
+        if (save(list)) {
+          $("aName").value = $("aUser").value = "";
+          enter(u);
+          E.toast("Account created! Signed in as " + u.name + ".");
+        }
+      }).catch(function (e) { authErr(e.message); }).then(function () {
+        $("authBtn").disabled = false;
+      });
     } else {
-      var u = users().filter(function (x) { return x.username === un; })[0];
+      if (!/^[A-Za-z0-9._-]{3,30}$/.test(un)) { authErr("Username: 3–30 letters, digits, dot, dash or underscore."); $("aUser").focus(); return; }
+      var u = users().filter(function (x) { return x.username.toLowerCase() === un.toLowerCase(); })[0];
       if (!u) { authErr("Incorrect username or password."); return; }
-      hash(pw, u.salt).then(function (h) { if (h === u.hash) enter(u); else authErr("Incorrect username or password."); }).catch(function (e) { authErr(e.message); });
+      $("authBtn").disabled = true;
+      hash(pw, u.salt).then(function (h) {
+        if (h === u.hash) {
+          $("aUser").value = "";
+          enter(u);
+        } else {
+          authErr("Incorrect username or password.");
+        }
+      }).catch(function (e) { authErr(e.message); }).then(function () {
+        $("authBtn").disabled = false;
+      });
     }
   });
-  function enter(u) { sessionStorage.setItem(SK, u.username); $("aPass").value = $("aPass2").value = ""; applyRole(); }
+
+  function enter(u) { sessionStorage.setItem(SK, u.username); $("aPass").value = $("aPass2").value = ""; resetPwFields(); applyRole(); }
   function applyRole() {
     var u = me();
     ov.hidden = true;
@@ -211,7 +349,12 @@
     document.body.classList.toggle("role-coordinator", !!u && u.role !== "admin");
     document.body.classList.toggle("role-admin", !!u && u.role === "admin");
     $("whoami").textContent = u ? u.name + " (" + (u.role === "admin" ? "Admin" : "Exam Coordinator") + ")" : "";
-    if (!u) authMode(); else renderProfile();
+    if (!u) {
+      authViewMode = users().length === 0 ? "signup" : "signin";
+      authMode();
+    } else {
+      renderProfile();
+    }
   }
   // block restricted actions for the Exam Coordinator even if a hidden control is triggered
   document.addEventListener("click", function (e) {
@@ -221,7 +364,7 @@
 
   var who = mk("div", '<span id="whoami" class="summary" style="margin:0 10px 0 0"></span><button id="logoutBtn" class="btn btn-ghost btn-sm" type="button">Log out</button>');
   who.style.display = "flex"; who.style.alignItems = "center";
-  document.querySelector(".topbar").appendChild(who);
+  (document.querySelector(".topbar-right") || document.querySelector(".topbar")).appendChild(who);
   $("logoutBtn").addEventListener("click", function () { sessionStorage.removeItem(SK); applyRole(); });
   var nav = document.querySelector(".nav"); nav.appendChild(mk("a", "Profile")); nav.lastChild.href = "#profile"; nav.lastChild.dataset.nav = "profile";
 
@@ -235,7 +378,8 @@
     '<div class="field"><label for="uRole">Role</label><select id="uRole"><option value="coordinator">Exam Coordinator</option><option value="admin">Admin</option></select></div>' +
     '<div class="field"><label for="uPass">Temporary password</label><input id="uPass" type="password" autocomplete="new-password"></div>' +
     '<div class="field actions"><button id="uAdd" class="btn btn-primary">Add user</button></div></div></section>', "view");
-  pv.id = "view-profile"; pv.hidden = true; document.querySelector("main, .container").appendChild(pv);
+  pv.id = "view-profile"; pv.hidden = true;
+  (document.querySelector(".app-main main.container") || document.querySelector("main.container")).appendChild(pv);
   function pmsg(kind, m) { var n = $("pMsg"); n.className = "notice " + kind; n.textContent = m; n.hidden = false; }
   function renderProfile() {
     var u = me(); if (!u) return;

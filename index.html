@@ -13,14 +13,20 @@
         <span class="overview-logo">EO</span>
         <span>ExamOptima</span>
       </a>
-      <button class="btn btn-primary" id="overviewLogin" type="button">Log in</button>
+      <div class="overview-header-actions">
+        <button class="btn btn-ghost" id="overviewSignup" type="button">Create account</button>
+        <button class="btn btn-primary" id="overviewLogin" type="button">Log in</button>
+      </div>
     </header>
     <main class="overview-content">
       <section class="overview-hero">
         <p class="overview-eyebrow">EXAM MANAGEMENT, MADE CLEAR</p>
         <h1 id="overviewTitle">Plan exams.<br><span>Place every student.</span></h1>
         <p class="overview-lede">A single workspace for managing students, classrooms, exam registrations, and conflict-aware seating plans.</p>
-        <button class="btn btn-primary overview-cta" id="overviewLoginHero" type="button">Log in to ExamOptima <span aria-hidden="true">→</span></button>
+        <div class="overview-cta-row">
+          <button class="btn btn-primary overview-cta" id="overviewLoginHero" type="button">Log in to ExamOptima <span aria-hidden="true">→</span></button>
+          <button class="btn btn-ghost overview-cta overview-cta-secondary" id="overviewSignupHero" type="button">Create new account</button>
+        </div>
       </section>
       <section class="overview-features" aria-label="Platform features">
         <article class="overview-feature">
